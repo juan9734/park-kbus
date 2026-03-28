@@ -1,0 +1,40 @@
+### 1. Intentar Loguearse para obtener el Token
+POST http://localhost:8080/api/auth/login
+Content-Type: application/json
+
+{
+  "username": "admin",
+  "password": "12345"
+}
+
+> {% client.global.set("auth_token", response.body.token); %}
+
+### 2. Registrar entrada (Command)
+POST http://localhost:8080/api/parking/entrada?placa=GUSTAVO-002
+Authorization: Bearer {{auth_token}}
+
+### 3. Registrar salida (Command)
+POST http://localhost:8080/api/parking/salida?placa=GUSTAVO-002
+Authorization: Bearer {{auth_token}}
+
+### 4. Reporte de vehiculos activos (Query)
+GET http://localhost:8080/api/parking/reportes/activos
+Authorization: Bearer {{auth_token}}
+
+### 5. Historial por placa (Query)
+GET http://localhost:8080/api/parking/reportes/historial?placa=GUSTAVO-002
+Authorization: Bearer {{auth_token}}
+
+### 6. Envio manual de notificacion (servicio desacoplado)
+POST http://localhost:8080/api/notifications
+Authorization: Bearer {{auth_token}}
+Content-Type: application/json
+
+{
+  "channel": "EMAIL",
+  "recipient": "operaciones@parkkbus.local",
+  "message": "Prueba de servicio de notificaciones"
+}
+
+### 7. Salud del sistema para observabilidad
+GET http://localhost:8080/actuator/health
