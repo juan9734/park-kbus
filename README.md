@@ -234,14 +234,6 @@ park-kbus/
 │           ├── TicketTest.java                         # Test unitario: lógica de dominio (Ticket)
 │           ├── ParkingCommandServiceTest.java          # Test unitario: command service con Mockito
 │           └── ParkkbusSuiteApplicationTests.java      # Smoke test: contexto Spring carga OK
-│
-└── docs/
-    ├── actividad-arquit.md             # Enunciado de la actividad académica
-    ├── adr.md                          # 5 Architecture Decision Records completos
-    ├── adr-evidencias.md               # Mapeo ADR → clases y archivos del proyecto
-    ├── diagramas-arquitectura.md       # Diagramas Mermaid: hexagonal, secuencia, k8s
-    ├── solucion-propuesta.md           # Diagnóstico AS-IS y propuesta TO-BE
-    └── sustentacion-proyecto.md        # Sustentación técnica del proyecto
 ```
 
 ### Resumen por capa
