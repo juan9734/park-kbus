@@ -145,3 +145,114 @@ Acceso via Ingress en `http://parkkbus.local`.
 | Prometheus     | `http://<node-ip>:9090`                   |
 
 ---
+
+## Estructura del proyecto
+
+```
+park-kbus/
+│
+├── Dockerfile                          # Imagen Docker de la aplicación
+├── pom.xml                             # Dependencias Maven (Spring Boot 3, AMQP, Actuator, JWT)
+├── README.md                           # Documentación principal del proyecto
+├── test-api.http                       # Peticiones HTTP de prueba (IntelliJ / VS Code)
+├── k8s-deployment.yaml                 # Despliegue Kubernetes: core, notificaciones, RabbitMQ, Ingress
+├── k8s-observability.yaml              # Stack de observabilidad: Prometheus, Grafana, Loki, Promtail
+│
+├── src/
+│   ├── main/
+│   │   ├── java/com/parkkbus/
+│   │   │   │
+│   │   │   ├── ParkkbusSuiteApplication.java          # Punto de entrada Spring Boot
+│   │   │   │
+│   │   │   ├── domain/                                # ── CAPA DE DOMINIO ──────────────────
+│   │   │   │   ├── model/
+│   │   │   │   │   └── Ticket.java                    # Entidad de negocio (sin JPA, lógica pura)
+│   │   │   │   ├── event/
+│   │   │   │   │   ├── VehicleEnteredEvent.java        # Evento: vehículo ingresó
+│   │   │   │   │   └── VehicleExitedEvent.java         # Evento: vehículo salió
+│   │   │   │   └── repository/
+│   │   │   │       └── TicketRepository.java           # Puerto de salida (interfaz, sin framework)
+│   │   │   │
+│   │   │   ├── application/                           # ── CAPA DE APLICACIÓN ───────────────
+│   │   │   │   ├── command/
+│   │   │   │   │   └── ParkingCommandService.java      # Casos de uso de escritura (CQRS Command)
+│   │   │   │   ├── query/
+│   │   │   │   │   ├── ParkingQueryService.java        # Casos de uso de lectura (CQRS Query)
+│   │   │   │   │   └── dto/
+│   │   │   │   │       └── ParkingReadItem.java        # DTO de respuesta del read model
+│   │   │   │   ├── port/
+│   │   │   │   │   └── out/
+│   │   │   │   │       └── DomainEventPublisher.java   # Puerto de salida para publicar eventos
+│   │   │   │   └── service/
+│   │   │   │       └── ParkingService.java             # Servicio de aplicación (legado)
+│   │   │   │
+│   │   │   └── infrastructure/                        # ── CAPA DE INFRAESTRUCTURA ──────────
+│   │   │       ├── config/
+│   │   │       │   └── BeanConfiguration.java          # Wiring manual de beans
+│   │   │       │
+│   │   │       ├── persistence/                        # Adaptador de persistencia JPA
+│   │   │       │   ├── TicketEntity.java               # Entidad JPA (@Entity)
+│   │   │       │   ├── JpaTicketRepository.java        # Repositorio Spring Data JPA
+│   │   │       │   ├── TicketPersistenceAdapter.java   # Adaptador: implementa TicketRepository
+│   │   │       │   └── readmodel/
+│   │   │       │       ├── ParkingReadModelEntity.java     # Entidad JPA del modelo de lectura
+│   │   │       │       └── ParkingReadModelRepository.java # Repositorio del read model (CQRS)
+│   │   │       │
+│   │   │       ├── events/                             # Publicación y proyección de eventos
+│   │   │       │   ├── SpringDomainEventPublisher.java  # Implementa DomainEventPublisher con Spring
+│   │   │       │   └── ParkingReadModelProjector.java   # Proyecta eventos → read model (CQRS)
+│   │   │       │
+│   │   │       ├── messaging/                          # Mensajería asíncrona RabbitMQ
+│   │   │       │   ├── IntegrationEvent.java            # DTO del evento de integración
+│   │   │       │   ├── IntegrationEventBridge.java      # Puente: eventos dominio → integración
+│   │   │       │   ├── IntegrationEventPublisher.java   # Productor RabbitMQ (con fallback local)
+│   │   │       │   ├── MessagingProperties.java         # Propiedades app.messaging.*
+│   │   │       │   └── RabbitMessagingConfig.java       # Exchange, Queue, Binding, Converter
+│   │   │       │
+│   │   │       ├── notification/                       # Módulo de notificaciones desacoplado
+│   │   │       │   ├── NotificationService.java         # Puerto interno de notificaciones
+│   │   │       │   ├── DefaultNotificationService.java  # Implementación (log / email simulado)
+│   │   │       │   ├── NotificationMessage.java         # DTO de mensaje de notificación
+│   │   │       │   ├── NotificationBrokerConsumer.java  # Consumidor RabbitMQ [role=notification]
+│   │   │       │   └── NotificationIntegrationConsumer.java # Consumidor de eventos internos
+│   │   │       │
+│   │   │       ├── rest/                               # Controladores REST
+│   │   │       │   ├── ParkingController.java           # /api/parking (entrada, salida, reportes)
+│   │   │       │   ├── AuthController.java              # /api/auth/login (JWT)
+│   │   │       │   └── NotificationController.java      # /api/notifications [role=notification]
+│   │   │       │
+│   │   │       └── security/                           # Seguridad JWT stateless
+│   │   │           ├── SecurityConfig.java              # Filtro de rutas, CSRF off, sesión stateless
+│   │   │           ├── JwtFilter.java                   # Filtro que valida el token en cada request
+│   │   │           └── JwtUtils.java                    # Generación y validación de tokens JWT
+│   │   │
+│   │   └── resources/
+│   │       └── application.properties                 # Configuración con soporte de env vars
+│   │
+│   └── test/
+│       └── java/com/parkkbus/
+│           ├── TicketTest.java                         # Test unitario: lógica de dominio (Ticket)
+│           ├── ParkingCommandServiceTest.java          # Test unitario: command service con Mockito
+│           └── ParkkbusSuiteApplicationTests.java      # Smoke test: contexto Spring carga OK
+│
+└── docs/
+    ├── actividad-arquit.md             # Enunciado de la actividad académica
+    ├── adr.md                          # 5 Architecture Decision Records completos
+    ├── adr-evidencias.md               # Mapeo ADR → clases y archivos del proyecto
+    ├── diagramas-arquitectura.md       # Diagramas Mermaid: hexagonal, secuencia, k8s
+    ├── solucion-propuesta.md           # Diagnóstico AS-IS y propuesta TO-BE
+    └── sustentacion-proyecto.md        # Sustentación técnica del proyecto
+```
+
+### Resumen por capa
+
+| Capa                | Package            | Responsabilidad                                                                  |
+| ------------------- | ------------------ | -------------------------------------------------------------------------------- |
+| **Dominio**         | `domain.*`         | Entidades, eventos y puertos. Sin dependencias externas. Lógica pura de negocio. |
+| **Aplicación**      | `application.*`    | Casos de uso. Orquesta el dominio. Separa Command (escritura) y Query (lectura). |
+| **Infraestructura** | `infrastructure.*` | Adaptadores técnicos: JPA, RabbitMQ, REST, JWT, notificaciones, observabilidad.  |
+| **Tests**           | `src/test`         | Pruebas unitarias (Mockito) y smoke test de contexto Spring.                     |
+| **Despliegue**      | `k8s-*.yaml`       | Manifiestos Kubernetes con Deployments, Services, Ingress y observabilidad.      |
+| **Docs**            | `docs/`            | ADRs, diagramas, análisis AS-IS/TO-BE y sustentación.                            |
+
+---
